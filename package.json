@@ -32,7 +32,10 @@
     "@rynfar/meridian-plugin-opencode-scrub": "0.3.0"
   },
   "devDependencies": {
+    "@anthropic-ai/claude-code": "^2.1.333",
+    "@tsconfig/node26": "^26.0.2",
     "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
     "tsup": "^9.0.0",
     "typescript": "^7.0.2"
   },
@@ -45,5 +48,10 @@
   },
   "files": [
     "dist"
-  ]
+  ],
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "@anthropic-ai/claude-code@2.1.333": true,
+    "@rynfar/meridian": true
+  }
 }
