@@ -1,0 +1,49 @@
+{
+  "name": "sago-with-claude",
+  "version": "1.0.0",
+  "description": "Use oh-my-sago wit your Claude subscriptions via Meridian proxy.",
+  "keywords": [
+    "sago",
+    "claude-code",
+    "oh-my-sago"
+  ],
+  "homepage": "https://github.com/iworkforces/sago-with-claude#readme",
+  "bugs": {
+    "url": "https://github.com/iworkforces/sago-with-claude/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iworkforces/sago-with-claude.git"
+  },
+  "license": "MIT",
+  "author": "KennyDizi <chitrung09t2@gmail.com>",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.4.3",
+    "@rynfar/meridian": "1.95.1",
+    "@rynfar/meridian-plugin-opencode-scrub": "0.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2"
+  },
+  "scripts": {
+    "build": "tsup && tsc",
+    "test": "./test/run.sh",
+    "test:unit": "npm run build && node --experimental-strip-types --test test/unit/*.test.mjs",
+    "test:clean": "./test/run.sh --clean",
+    "prepublishOnly": "npm run build"
+  },
+  "files": [
+    "dist"
+  ]
+}
