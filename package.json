@@ -28,11 +28,11 @@
   },
   "dependencies": {
     "@opencode/plugin": "2.4.3",
-    "@rynfar/meridian": "1.95.1",
+    "@rynfar/meridian": "1.96.0",
     "@rynfar/meridian-plugin-opencode-scrub": "0.3.0"
   },
   "devDependencies": {
-    "@anthropic-ai/claude-code": "^2.1.333",
+    "@anthropic-ai/claude-code": "^2.1.334",
     "@tsconfig/node26": "^26.0.2",
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
@@ -51,7 +51,7 @@
   ],
   "allowScripts": {
     "esbuild@0.28.2": true,
-    "@anthropic-ai/claude-code@2.1.333": true,
-    "@rynfar/meridian": true
+    "@rynfar/meridian": true,
+    "@anthropic-ai/claude-code@2.1.334": true
   }
 }
