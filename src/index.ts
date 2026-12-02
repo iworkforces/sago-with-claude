@@ -1,5 +1,4 @@
 import { Plugin } from "@opencode/plugin"
-import { scrubOpencodeFingerprints } from "@rynfar/meridian-plugin-opencode-scrub"
 
 import {
   COMPACTION_AGENT,
@@ -21,6 +20,7 @@ import {
   startProxy,
   type ProxyHandle,
 } from "./proxy"
+import { scrubOpencodeFingerprints } from "./scrub"
 import { normalizeSystemUpdates } from "./v2-messages"
 
 const PLUGIN_ID = "sago-with-claude"
