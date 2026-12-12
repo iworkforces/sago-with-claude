@@ -1,13 +1,6 @@
 import { Plugin } from "@opencode/plugin"
 
-import {
-  COMPACTION_AGENT,
-  DETACHED_AGENTS,
-  applyMeridianHeaders,
-  resolveAgentMode,
-  safeAgentName,
-  type RequestIdentity,
-} from "./headers"
+import { applyMeridianHeaders, requestIdentity } from "./headers"
 import { createConsoleLogger, type LogFn } from "./logger"
 import {
   loadMeridianConfig,
@@ -122,50 +115,32 @@ function scrubSystemPrompt(system: string[]): string | undefined {
 
 type Registration = { dispose: () => Promise<void> }
 
-/**
- * v2 tells us *why* a request is made (`kind`) as well as which agent makes
- * it, so the hidden one-shots can be detached by kind and not only by the
- * built-in agent id.
- */
-function identityV2(
-  input: { sessionID: string; agent: unknown; kind: string },
-  agentModes: ReadonlyMap<string, string>,
-): RequestIdentity {
-  const agentName = safeAgentName(input.agent)
-  const key = agentName.toLowerCase()
-  const detached =
-    input.kind === "title" ||
-    input.kind === "generate" ||
-    DETACHED_AGENTS.has(key)
-  const compaction = input.kind === "compaction" || key === COMPACTION_AGENT
-  return {
-    sessionID: String(input.sessionID),
-    agentName,
-    // Compaction stays in the session's lineage; the source marker lets
-    // Meridian pick the subagent tier for it without splitting the session.
-    agentMode: compaction
-      ? "primary"
-      : resolveAgentMode(agentName, agentModes),
-    detached,
-    source: compaction && !detached ? "subagent-compaction" : undefined,
-  }
-}
-
 const setup: Plugin.Plugin["setup"] = async (ctx) => {
   const log = createConsoleLogger()
   const agentModes = new Map<string, string>()
   const registrations: Registration[] = []
 
-  const { release, baseURL } = await acquireRuntime(log)
-  // The Anthropic SDK resolves `/messages` (and `/models`) against this URL.
-  const anthropicBaseURL = `${baseURL}/v1`
+  // Starting Meridian costs 100-500ms: compiling its bundle, then binding the
+  // port. Begin on the next event-loop turn, after setup has returned, so none
+  // of it delays OpenCode's startup; only a model request needs the proxy, and
+  // the first one waits for it. A failed start is logged here and fails each
+  // request that needed the proxy.
+  const runtime = new Promise<void>((resolve) => setImmediate(resolve))
+    .then(() => acquireRuntime(log))
+  runtime.catch((error: unknown) => log(
+    "error",
+    `Meridian proxy failed to start: ${error instanceof Error ? error.message : String(error)}`,
+  ))
 
   let disposal: Promise<void> | undefined
   const dispose = () => disposal ??= (async () => {
     const results = await Promise.allSettled(
       registrations.splice(0).map(async (registration) => registration.dispose()),
     )
-    results.push(...await Promise.allSettled([release()]))
+    // A failed start has nothing to release and was already reported.
+    results.push(...await Promise.allSettled([
+      runtime.then(({ release }) => release(), () => undefined),
+    ]))
     const failures = results
       .filter((result) => result.status === "rejected")
       .map((result) => result.reason)
@@ -188,9 +163,11 @@ const setup: Plugin.Plugin["setup"] = async (ctx) => {
     registrations.push(
       await ctx.session.hook(
         "model.request",
-        (input) => {
-          input.baseURL = anthropicBaseURL
-          applyMeridianHeaders(input.headers, identityV2(input, agentModes))
+        async (input) => {
+          const { baseURL } = await runtime
+          // The Anthropic SDK resolves `/messages` (and `/models`) against this URL.
+          input.baseURL = `${baseURL}/v1`
+          applyMeridianHeaders(input.headers, requestIdentity(input, agentModes))
         },
         { providerID: ANTHROPIC },
       ),
@@ -204,12 +181,13 @@ const setup: Plugin.Plugin["setup"] = async (ctx) => {
     // CLI refuses custom betas on subscription auth ("custom betas are only
     // available for api key users"), which takes the subprocess down mid-turn.
     // `http.request` runs on the assembled request, so this is the last hop
-    // where the header can still be dropped.
+    // where the header can still be dropped. The identity headers are written
+    // again here too, so nothing merged after `model.request` can rebind them.
     registrations.push(
       await ctx.session.hook(
         "http.request",
         (input) => {
-          input.request.headers.delete("anthropic-beta")
+          applyMeridianHeaders(input.request.headers, requestIdentity(input, agentModes))
         },
         { providerID: ANTHROPIC },
       ),
