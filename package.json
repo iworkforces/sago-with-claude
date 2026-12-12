@@ -35,11 +35,15 @@
     "@tsconfig/node26": "^26.0.2",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
+    "oxlint": "^1.97.0",
     "tsup": "^9.0.0",
     "typescript": "^7.0.2"
   },
   "scripts": {
     "build": "tsup && tsc",
+    "lint": "oxlint --deny-warnings src test",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:unit",
     "test:unit": "npm run build && node --experimental-strip-types --test test/unit/*.test.mjs",
     "prepublishOnly": "npm run build"
   },
