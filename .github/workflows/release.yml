@@ -1,0 +1,149 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 26
+
+jobs:
+  publish:
+    name: Publish to npm
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set up Node.js for npm
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          registry-url: https://registry.npmjs.org
+
+      - name: Check whether this version is already published
+        id: release
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs';
+
+          const { name, version } = JSON.parse(readFileSync('package.json', 'utf8'));
+          const spec = `${name}@${version}`;
+          const url = `https://registry.npmjs.org/${encodeURIComponent(name)}/${encodeURIComponent(version)}`;
+          const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
+          const output = process.env.GITHUB_OUTPUT;
+          if (response.status === 404) {
+            appendFileSync(output, `version=${version}\npublish=true\n`);
+          } else {
+            if (!response.ok) throw new Error(`npm lookup failed for ${spec}: HTTP ${response.status}`);
+            const manifest = await response.json();
+            if (manifest.name !== name || manifest.version !== version) {
+              throw new Error(`npm did not return the exact manifest for ${spec}`);
+            }
+            const sha = manifest.gitHead;
+            const gitHead = typeof sha === 'string' && sha.length === 40 && /^[a-f0-9]+$/i.test(sha)
+              ? sha.toLowerCase() : '';
+            appendFileSync(output, `version=${version}\npublish=false\ngit_head=${gitHead}\n`);
+            console.log(`::notice title=Already published::${spec} is already on npm; skipping publish.`);
+          }
+          NODE
+
+      - name: Verify npm publish secret
+        if: steps.release.outputs.publish == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_PUBLISH_KEY }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error title=Missing NPM_PUBLISH_KEY::Add the NPM_PUBLISH_KEY repository secret before releasing."
+            exit 1
+          fi
+
+      - name: Set up Bun
+        if: steps.release.outputs.publish == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Cache Bun install artifacts
+        if: steps.release.outputs.publish == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        if: steps.release.outputs.publish == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        if: steps.release.outputs.publish == 'true'
+        run: bun run build
+
+      - name: Publish to npm
+        if: steps.release.outputs.publish == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_PUBLISH_KEY }}
+        run: npm publish --access public
+
+      - name: Create release tag if missing
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          PUBLISH: ${{ steps.release.outputs.publish }}
+          PUBLISHED_GIT_HEAD: ${{ steps.release.outputs.git_head }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          tag="v${RELEASE_VERSION}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null; then
+            echo "::notice title=Tag exists::${tag} already exists; skipping tag creation."
+            exit 0
+          elif [ "$?" -ne 2 ]; then
+            echo "::error::Could not check whether ${tag} exists on origin; retry the release workflow."
+            exit 1
+          fi
+          if [ "$PUBLISH" != true ]; then
+            if [ -z "$PUBLISHED_GIT_HEAD" ]; then
+              echo "::error::Cannot recover ${tag}: npm has no valid gitHead for this version. Verify the published commit before creating the tag manually."
+              exit 1
+            elif [ "$PUBLISHED_GIT_HEAD" != "$TESTED_SHA" ]; then
+              echo "::error::Cannot recover ${tag}: npm gitHead ${PUBLISHED_GIT_HEAD} differs from tested SHA ${TESTED_SHA}. Rerun release from the published commit or verify and tag it manually."
+              exit 1
+            fi
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${tag}" "$TESTED_SHA" -m "Release ${tag}"
+          git push origin "refs/tags/${tag}"
+
+      - name: Create GitHub release if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          tag="v${RELEASE_VERSION}"
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            echo "::notice title=Release exists::GitHub release ${tag} already exists; skipping."
+            exit 0
+          fi
+          prerelease=()
+          if [[ "${RELEASE_VERSION}" == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "${tag}" --verify-tag --title "${tag}" --generate-notes "${prerelease[@]}"

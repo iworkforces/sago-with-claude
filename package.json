@@ -1,0 +1,55 @@
+{
+  "name": "omsage",
+  "version": "2.1.346",
+  "description": "Use oh-my-sago wit your Claude subscriptions via Meridian proxy",
+  "keywords": [
+    "sago",
+    "claude-code",
+    "oh-my-sago"
+  ],
+  "homepage": "https://github.com/iworkforces/sago-with-claude#readme",
+  "bugs": {
+    "url": "https://github.com/iworkforces/sago-with-claude/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iworkforces/sago-with-claude.git"
+  },
+  "license": "MIT",
+  "author": "KennyDizi <chitrung09t2@gmail.com>",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.5.1",
+    "@rynfar/meridian": "1.98.0"
+  },
+  "devDependencies": {
+    "@anthropic-ai/claude-code": "^2.1.346",
+    "@tsconfig/node26": "^26.0.2",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2"
+  },
+  "scripts": {
+    "build": "tsup && tsc",
+    "test:unit": "npm run build && node --experimental-strip-types --test test/unit/*.test.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "files": [
+    "dist"
+  ],
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "@rynfar/meridian": true,
+    "@anthropic-ai/claude-code@2.1.346": true
+  },
+  "packageManager": "bun@1.4.5"
+}
