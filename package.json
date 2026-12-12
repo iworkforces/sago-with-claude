@@ -1,6 +1,6 @@
 {
   "name": "omsage",
-  "version": "2.1.336",
+  "version": "2.1.346",
   "description": "Use oh-my-sago wit your Claude subscriptions via Meridian proxy",
   "keywords": [
     "sago",
@@ -27,22 +27,20 @@
     }
   },
   "dependencies": {
-    "@opencode/plugin": "2.4.4",
-    "@rynfar/meridian": "1.97.0"
+    "@opencode/plugin": "2.5.1",
+    "@rynfar/meridian": "1.98.0"
   },
   "devDependencies": {
-    "@anthropic-ai/claude-code": "^2.1.336",
+    "@anthropic-ai/claude-code": "^2.1.346",
     "@tsconfig/node26": "^26.0.2",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "tsup": "^9.0.0",
     "typescript": "^7.0.2"
   },
   "scripts": {
     "build": "tsup && tsc",
-    "test": "./test/run.sh",
     "test:unit": "npm run build && node --experimental-strip-types --test test/unit/*.test.mjs",
-    "test:clean": "./test/run.sh --clean",
     "prepublishOnly": "npm run build"
   },
   "files": [
@@ -51,6 +49,7 @@
   "allowScripts": {
     "esbuild@0.28.2": true,
     "@rynfar/meridian": true,
-    "@anthropic-ai/claude-code@2.1.336": true
-  }
+    "@anthropic-ai/claude-code@2.1.346": true
+  },
+  "packageManager": "bun@1.4.5"
 }
