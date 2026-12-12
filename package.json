@@ -1,7 +1,7 @@
 {
   "name": "omsage",
   "version": "2.1.346",
-  "description": "Use oh-my-sago wit your Claude subscriptions via Meridian proxy",
+  "description": "Use oh-my-sago with your Claude subscriptions via Meridian proxy",
   "keywords": [
     "sago",
     "claude-code",
