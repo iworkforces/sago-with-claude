@@ -12,6 +12,15 @@ import {
 // calls are filtered from the response stream and never shown in the TUI.
 process.env.MERIDIAN_PASSTHROUGH ??= "true"
 
+// Meridian's 10-minute watchdog starts before the session lock is acquired
+// and keeps running while the response streams. Allow 30 minutes for both.
+if (
+  process.env.MERIDIAN_SESSION_TURN_MAX_HOLD_MS === undefined &&
+  process.env.CLAUDE_PROXY_SESSION_TURN_MAX_HOLD_MS === undefined
+) {
+  process.env.MERIDIAN_SESSION_TURN_MAX_HOLD_MS = String(30 * 60_000)
+}
+
 // Every OpenCode process embeds its own Meridian, and all of them share one
 // session store (~/.cache/meridian). In Meridian's default JSON bookkeeping
 // mode that store is guarded by a cross-process lock file, and Meridian waits
