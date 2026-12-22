@@ -77,10 +77,12 @@ describe("agent loop", () => {
     })
     assert.deepEqual(Object.keys(headers).sort(), [
       ...AFFINITY,
+      "x-meridian-source",
       "x-opencode-agent-mode",
       "x-opencode-agent-name",
     ].sort())
     assertAttached(headers)
+    assert.equal(headers["x-meridian-source"], "fork-primary")
   })
 
   it("rewrites a Headers object at the HTTP boundary", () => {
