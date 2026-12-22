@@ -62,6 +62,15 @@ describe("agent loop", () => {
     assert.equal(headers["x-opencode-agent-name"], "Reviewer")
   })
 
+  it("declares a primary step as a concurrent flow so a stale one is replayed, not refused", () => {
+    const headers = headersFor({ kind: "primary", agent: "build" })
+    assertAttached(headers)
+    // Meridian answers 400 when a compaction advances the session while an
+    // undeclared step waits; a `subagent-` source would also change its tier.
+    assert.equal(headers["x-meridian-source"], "fork-primary")
+    assert.equal(headers["x-opencode-agent-mode"], "primary")
+  })
+
   it("falls back to the built-in modes", () => {
     assert.equal(headersFor({ kind: "primary", agent: "build" })["x-opencode-agent-mode"], "primary")
     assert.equal(headersFor({ kind: "primary", agent: "explore" })["x-opencode-agent-mode"], "subagent")
