@@ -18,6 +18,11 @@
  * the proxy can still tell where they came from. This mirrors what Meridian's
  * own OpenCode plugins do.
  *
+ * Compaction and the agent's own steps stay attached and can still overlap: a
+ * step that rewrote its history while a compaction held the lease would get
+ * the same rejection. Both carry a `fork-` source, so Meridian replays the
+ * history they sent instead.
+ *
  * Leaf module: no imports from index.ts or proxy.ts.
  */
 
@@ -33,7 +38,7 @@ export interface RequestIdentity {
   agentMode: AgentMode
   /** True for hidden one-shots that must not share the session's lease. */
   detached: boolean
-  /** Optional `x-meridian-source` value for attached requests (compaction). */
+  /** `x-meridian-source` for attached requests; unset for subagents. */
   source?: string
 }
 
@@ -52,6 +57,13 @@ const ONE_SHOT_KINDS: ReadonlySet<string> = new Set(["title", "generate"])
  * the demotion to the subagent tier that a `subagent-` source would cause.
  */
 const COMPACTION_SOURCE = "fork-compaction"
+
+/**
+ * OpenCode sends the full history with every step, so replaying a stale one
+ * loses nothing, while a refused one ends the turn. Subagent steps need no
+ * source: their mode already declares the concurrent flow.
+ */
+const PRIMARY_SOURCE = "fork-primary"
 
 /**
  * Modes of OpenCode's built-in agents, used before the agent transform runs.
@@ -122,12 +134,17 @@ export function requestIdentity(
   const oneShot = ONE_SHOT_KINDS.has(input.kind)
   const detached = oneShot || DETACHED_AGENTS.has(key)
   const compaction = input.kind === "compaction" || key === COMPACTION_AGENT
+  const agentMode = compaction ? "primary" : resolveAgentMode(agent, agentModes)
+  let source: string | undefined
+  if (!detached && agentMode === "primary") {
+    source = compaction ? COMPACTION_SOURCE : PRIMARY_SOURCE
+  }
   return {
     sessionID: String(input.sessionID),
     agentName: oneShot ? input.kind : agent,
-    agentMode: compaction ? "primary" : resolveAgentMode(agent, agentModes),
+    agentMode,
     detached,
-    source: compaction && !detached ? COMPACTION_SOURCE : undefined,
+    source,
   }
 }
 
